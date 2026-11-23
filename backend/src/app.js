@@ -10,18 +10,23 @@ const PORT = process.env.PORT || 3000;
 app.use(cors());
 app.use(express.json());
 
-// Conexión a MongoDB Atlas
-connectDB();
-
-// Rutas base
-// app.use('/api', require('./routes/...'));
-
+// Ruta de prueba
 app.get('/', (req, res) => {
   res.send('API Backend en ejecución');
 });
 
-app.listen(PORT, () => {
-  console.log(`Servidor corriendo en http://localhost:${PORT}`);
-});
+// Arrancar el servidor SOLO si conecta exitosamente a Atlas
+const startServer = async () => {
+  try {
+    await connectDB();
+    app.listen(PORT, () => {
+      console.log(`Servidor corriendo en el puerto ${PORT}`);
+    });
+  } catch (error) {
+    console.error('No se pudo iniciar el servidor:', error.message);
+  }
+};
+
+startServer();
 
 module.exports = app;
