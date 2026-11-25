@@ -1,0 +1,182 @@
+<div class="pacientes-container">
+  <!-- Cabecera y controles -->
+  <header class="section-header">
+    <div class="header-titles">
+      <h2>Listado de Pacientes</h2>
+      <p class="subtitle">Datos en tiempo real consumidos desde MongoDB Atlas</p>
+    </div>
+    <div class="view-toggles">
+      <button
+        type="button"
+        class="toggle-btn"
+        [class.active]="vista === 'tarjetas'"
+        (click)="vista = 'tarjetas'"
+        title="Vista en tarjetas"
+      >
+        <span>🗂️ Tarjetas</span>
+      </button>
+      <button
+        type="button"
+        class="toggle-btn"
+        [class.active]="vista === 'tabla'"
+        (click)="vista = 'tabla'"
+        title="Vista en tabla"
+      >
+        <span>📋 Tabla</span>
+      </button>
+      <button
+        type="button"
+        class="btn-reload"
+        (click)="cargarPacientes()"
+        title="Recargar datos"
+      >
+        🔄 Actualizar
+      </button>
+    </div>
+  </header>
+
+  <!-- Barra de Filtros de Búsqueda (Punto 7) -->
+  <section class="filters-card">
+    <div class="filter-group">
+      <span class="search-icon">🔍</span>
+      <input
+        type="text"
+        [(ngModel)]="busqueda"
+        placeholder="Buscar por nombre, raza, color o ID..."
+        class="search-input"
+      />
+      @if (busqueda) {
+        <button class="clear-btn" (click)="busqueda = ''" title="Limpiar búsqueda">✕</button>
+      }
+    </div>
+
+    <div class="select-group">
+      <label for="sexoSelect">Sexo:</label>
+      <select id="sexoSelect" [(ngModel)]="filtroSexo" class="filter-select">
+        <option value="TODOS">Todos</option>
+        <option value="M">Macho (M)</option>
+        <option value="H">Hembra (H)</option>
+      </select>
+    </div>
+
+    <div class="counter-badge">
+      Mostrando <strong>{{ pacientesFiltrados.length }}</strong> de <strong>{{ pacientes.length }}</strong>
+    </div>
+  </section>
+
+  <!-- Estado de Carga -->
+  @if (cargando) {
+    <div class="state-card loading-card">
+      <div class="spinner"></div>
+      <p>Cargando información desde la API...</p>
+    </div>
+  }
+
+  <!-- Estado de Error -->
+  @if (error && !cargando) {
+    <div class="state-card error-card">
+      <span class="state-icon">⚠️</span>
+      <h3>Error de conexión</h3>
+      <p>{{ error }}</p>
+      <button class="btn-retry" (click)="cargarPacientes()">Reintentar conexión</button>
+    </div>
+  }
+
+  <!-- Resultados cuando no hay coincidencias -->
+  @if (!cargando && !error && pacientesFiltrados.length === 0 && pacientes.length > 0) {
+    <div class="state-card empty-card">
+      <span class="state-icon">🔎</span>
+      <h3>Sin resultados</h3>
+      <p>No se encontraron pacientes que coincidan con "{{ busqueda }}".</p>
+      <button class="btn-clear-filter" (click)="limpiarFiltro()">Restablecer filtros</button>
+    </div>
+  }
+
+  <!-- Vista en TARJETAS (Punto 6) -->
+  @if (!cargando && !error && vista === 'tarjetas' && pacientesFiltrados.length > 0) {
+    <div class="cards-grid">
+      @for (paciente of pacientesFiltrados; track paciente._id) {
+        <article class="patient-card">
+          <div class="card-top">
+            <div class="avatar-badge">
+              🐾
+            </div>
+            <div class="card-identity">
+              <h3 class="patient-name">{{ paciente.nombre }}</h3>
+              <span class="patient-breed">{{ paciente.id_raza | uppercase }}</span>
+            </div>
+            <span class="sex-pill" [class.male]="paciente.sexo === 'M'" [class.female]="paciente.sexo === 'H'">
+              {{ paciente.sexo === 'M' ? '♂ Macho' : '♀ Hembra' }}
+            </span>
+          </div>
+
+          <div class="card-details">
+            <div class="detail-item">
+              <span class="detail-label">Color:</span>
+              <span class="detail-value">{{ paciente.color || 'No especificado' }}</span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Peso:</span>
+              <span class="detail-value highlight">{{ paciente.peso_kg }} kg</span>
+            </div>
+            @if (paciente.fecha_nacimiento) {
+              <div class="detail-item">
+                <span class="detail-label">Nacimiento:</span>
+                <span class="detail-value">{{ paciente.fecha_nacimiento | date:'dd/MM/yyyy' }}</span>
+              </div>
+            }
+            @if (paciente.tutores && paciente.tutores.length > 0) {
+              <div class="detail-item">
+                <span class="detail-label">Tutores:</span>
+                <span class="detail-value">{{ paciente.tutores.length }} asignado(s)</span>
+              </div>
+            }
+          </div>
+
+          <footer class="card-footer">
+            <span class="id-tag" title="{{ paciente._id }}">ID: {{ paciente._id }}</span>
+          </footer>
+        </article>
+      }
+    </div>
+  }
+
+  <!-- Vista en TABLA (Punto 6) -->
+  @if (!cargando && !error && vista === 'tabla' && pacientesFiltrados.length > 0) {
+    <div class="table-wrapper">
+      <table class="patients-table">
+        <thead>
+          <tr>
+            <th>Nombre</th>
+            <th>Raza</th>
+            <th>Sexo</th>
+            <th>Color</th>
+            <th>Peso (kg)</th>
+            <th>Fecha Nacimiento</th>
+            <th>ID MongoDB</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (paciente of pacientesFiltrados; track paciente._id) {
+            <tr>
+              <td class="cell-name">
+                <span class="cell-icon">🐾</span>
+                <strong>{{ paciente.nombre }}</strong>
+              </td>
+              <td><span class="breed-badge">{{ paciente.id_raza }}</span></td>
+              <td>
+                <span class="sex-pill small" [class.male]="paciente.sexo === 'M'" [class.female]="paciente.sexo === 'H'">
+                  {{ paciente.sexo === 'M' ? 'Macho' : 'Hembra' }}
+                </span>
+              </td>
+              <td>{{ paciente.color }}</td>
+              <td><strong>{{ paciente.peso_kg }}</strong> kg</td>
+              <td>{{ paciente.fecha_nacimiento ? (paciente.fecha_nacimiento | date:'dd/MM/yyyy') : '—' }}</td>
+              <td class="cell-id"><code>{{ paciente._id }}</code></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>

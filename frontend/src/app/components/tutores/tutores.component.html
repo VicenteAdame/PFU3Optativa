@@ -1,0 +1,170 @@
+<div class="tutores-container">
+  <!-- Cabecera y controles -->
+  <header class="section-header">
+    <div class="header-titles">
+      <h2>Listado de Tutores</h2>
+      <p class="subtitle">Propietarios y responsables registrados en Veterinaria Flores</p>
+    </div>
+    <div class="view-toggles">
+      <button
+        type="button"
+        class="toggle-btn"
+        [class.active]="vista === 'tarjetas'"
+        (click)="vista = 'tarjetas'"
+        title="Vista en tarjetas"
+      >
+        <span>🗂️ Tarjetas</span>
+      </button>
+      <button
+        type="button"
+        class="toggle-btn"
+        [class.active]="vista === 'tabla'"
+        (click)="vista = 'tabla'"
+        title="Vista en tabla"
+      >
+        <span>📋 Tabla</span>
+      </button>
+      <button
+        type="button"
+        class="btn-reload"
+        (click)="cargarTutores()"
+        title="Recargar datos"
+      >
+        🔄 Actualizar
+      </button>
+    </div>
+  </header>
+
+  <!-- Barra de Filtros de Búsqueda -->
+  <section class="filters-card">
+    <div class="filter-group">
+      <span class="search-icon">🔍</span>
+      <input
+        type="text"
+        [(ngModel)]="busqueda"
+        placeholder="Buscar por nombre, teléfono, correo, ciudad o ID..."
+        class="search-input"
+      />
+      @if (busqueda) {
+        <button class="clear-btn" (click)="busqueda = ''" title="Limpiar búsqueda">✕</button>
+      }
+    </div>
+
+    <div class="counter-badge">
+      Mostrando <strong>{{ tutoresFiltrados.length }}</strong> de <strong>{{ tutores.length }}</strong>
+    </div>
+  </section>
+
+  <!-- Estado de Carga -->
+  @if (cargando) {
+    <div class="state-card loading-card">
+      <div class="spinner"></div>
+      <p>Cargando información de tutores...</p>
+    </div>
+  }
+
+  <!-- Estado de Error -->
+  @if (error && !cargando) {
+    <div class="state-card error-card">
+      <span class="state-icon">⚠️</span>
+      <h3>Error de conexión</h3>
+      <p>{{ error }}</p>
+      <button class="btn-retry" (click)="cargarTutores()">Reintentar conexión</button>
+    </div>
+  }
+
+  <!-- Resultados cuando no hay coincidencias -->
+  @if (!cargando && !error && tutoresFiltrados.length === 0 && tutores.length > 0) {
+    <div class="state-card empty-card">
+      <span class="state-icon">🔎</span>
+      <h3>Sin resultados</h3>
+      <p>No se encontraron tutores que coincidan con "{{ busqueda }}".</p>
+      <button class="btn-clear-filter" (click)="limpiarFiltro()">Restablecer filtro</button>
+    </div>
+  }
+
+  <!-- Vista en TARJETAS -->
+  @if (!cargando && !error && vista === 'tarjetas' && tutoresFiltrados.length > 0) {
+    <div class="cards-grid">
+      @for (tutor of tutoresFiltrados; track tutor._id) {
+        <article class="tutor-card">
+          <div class="card-top">
+            <div class="avatar-badge">👤</div>
+            <div class="card-identity">
+              <h3 class="tutor-name">{{ tutor.nombre }} {{ tutor.apellido }}</h3>
+              <span class="tutor-badge">Tutor Registrado</span>
+            </div>
+          </div>
+
+          <div class="card-details">
+            <div class="contact-row">
+              <span class="contact-icon">📞</span>
+              <a href="tel:{{ tutor.telefono }}" class="contact-link">{{ tutor.telefono || 'Sin teléfono' }}</a>
+            </div>
+            <div class="contact-row">
+              <span class="contact-icon">✉️</span>
+              <a href="mailto:{{ tutor.correo }}" class="contact-link">{{ tutor.correo || 'Sin correo' }}</a>
+            </div>
+            @if (tutor.domicilio) {
+              <div class="address-box">
+                <span class="address-icon">📍</span>
+                <span class="address-text">
+                  {{ tutor.domicilio.calle }} {{ tutor.domicilio.num_exterior }}
+                  @if (tutor.domicilio.colonia) { , Col. {{ tutor.domicilio.colonia }} }
+                  @if (tutor.domicilio.municipio) { , {{ tutor.domicilio.municipio }} }
+                  @if (tutor.domicilio.estado) { , {{ tutor.domicilio.estado }} }
+                  @if (tutor.domicilio.codigo_postal) { (CP {{ tutor.domicilio.codigo_postal }}) }
+                </span>
+              </div>
+            }
+          </div>
+
+          <footer class="card-footer">
+            <span class="id-tag" title="{{ tutor._id }}">ID: {{ tutor._id }}</span>
+          </footer>
+        </article>
+      }
+    </div>
+  }
+
+  <!-- Vista en TABLA -->
+  @if (!cargando && !error && vista === 'tabla' && tutoresFiltrados.length > 0) {
+    <div class="table-wrapper">
+      <table class="tutores-table">
+        <thead>
+          <tr>
+            <th>Nombre Completo</th>
+            <th>Teléfono</th>
+            <th>Correo Electrónico</th>
+            <th>Domicilio</th>
+            <th>ID MongoDB</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (tutor of tutoresFiltrados; track tutor._id) {
+            <tr>
+              <td class="cell-name">
+                <span class="cell-icon">👤</span>
+                <strong>{{ tutor.nombre }} {{ tutor.apellido }}</strong>
+              </td>
+              <td>
+                <a href="tel:{{ tutor.telefono }}" class="table-link">📞 {{ tutor.telefono }}</a>
+              </td>
+              <td>
+                <a href="mailto:{{ tutor.correo }}" class="table-link">✉️ {{ tutor.correo }}</a>
+              </td>
+              <td class="cell-address">
+                @if (tutor.domicilio) {
+                  {{ tutor.domicilio.calle }} {{ tutor.domicilio.num_exterior }}, {{ tutor.domicilio.colonia || '' }} ({{ tutor.domicilio.municipio || '' }}, {{ tutor.domicilio.estado || '' }})
+                } @else {
+                  <span class="no-data">Sin domicilio</span>
+                }
+              </td>
+              <td class="cell-id"><code>{{ tutor._id }}</code></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>

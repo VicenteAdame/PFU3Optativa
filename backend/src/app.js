@@ -11,13 +11,23 @@ const PORT = process.env.PORT || 3000;
 app.use(cors());
 app.use(express.json());
 
-// Endpoint directo del Paso 2: Todo en un solo archivo, sin capas aún
+// Endpoint directo para pacientes
 app.get('/api/pacientes', async (req, res) => {
   try {
     const data = await mongoose.connection.db.collection('pacientes').find({}).toArray();
     res.json(data);
   } catch (error) {
     res.status(500).json({ error: 'Error al consultar pacientes', detalle: error.message });
+  }
+});
+
+// Endpoint directo para tutores
+app.get('/api/tutores', async (req, res) => {
+  try {
+    const data = await mongoose.connection.db.collection('tutores').find({}).toArray();
+    res.json(data);
+  } catch (error) {
+    res.status(500).json({ error: 'Error al consultar tutores', detalle: error.message });
   }
 });
 
