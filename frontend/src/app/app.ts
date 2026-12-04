@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { InicioComponent, SeccionApp } from './components/inicio/inicio.component';
 import { PacientesComponent } from './components/pacientes/pacientes.component';
@@ -14,9 +14,9 @@ import { AgendaComponent } from './components/agenda/agenda.component';
 })
 export class App {
   title = 'Veterinaria Flores';
-  seccionActiva: SeccionApp = 'inicio';
+  seccionActiva = signal<SeccionApp>('inicio');
 
   cambiarSeccion(seccion: SeccionApp): void {
-    this.seccionActiva = seccion;
+    this.seccionActiva.set(seccion);
   }
 }

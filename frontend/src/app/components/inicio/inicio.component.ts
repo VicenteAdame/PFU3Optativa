@@ -1,4 +1,4 @@
-import { Component, EventEmitter, OnInit, Output, inject } from '@angular/core';
+import { Component, EventEmitter, OnInit, Output, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { forkJoin } from 'rxjs';
 import { PacienteService } from '../../services/paciente.service';
@@ -27,21 +27,25 @@ export class InicioComponent implements OnInit {
   private readonly agendaService = inject(AgendaService);
   private readonly catalogoService = inject(CatalogoService);
 
-  pacientes: Paciente[] = [];
-  tutores: Tutor[] = [];
-  citas: CitaAgenda[] = [];
-  medicos: Medico[] = [];
+  pacientes = signal<Paciente[]>([]);
+  tutores = signal<Tutor[]>([]);
+  citas = signal<CitaAgenda[]>([]);
+  medicos = signal<Medico[]>([]);
 
-  cargando = true;
-  error: string | null = null;
+  cargando = signal(true);
+  error = signal<string | null>(null);
+
+  citasProgramadas = computed(
+    () => this.citas().filter((c) => c.estado === 'Programada').length
+  );
 
   ngOnInit(): void {
     this.cargarResumen();
   }
 
   cargarResumen(): void {
-    this.cargando = true;
-    this.error = null;
+    this.cargando.set(true);
+    this.error.set(null);
 
     forkJoin({
       pacientes: this.pacienteService.getPacientes(),
@@ -50,25 +54,21 @@ export class InicioComponent implements OnInit {
       medicos: this.catalogoService.getMedicos()
     }).subscribe({
       next: ({ pacientes, tutores, citas, medicos }) => {
-        this.pacientes = pacientes;
-        this.tutores = tutores;
-        this.citas = citas;
-        this.medicos = medicos;
-        this.cargando = false;
+        this.pacientes.set(pacientes);
+        this.tutores.set(tutores);
+        this.citas.set(citas);
+        this.medicos.set(medicos);
+        this.cargando.set(false);
       },
       error: () => {
-        this.error = 'No se pudo obtener el resumen desde el backend en http://localhost:3000';
-        this.cargando = false;
+        this.error.set('No se pudo obtener el resumen desde el backend en http://localhost:3000');
+        this.cargando.set(false);
       }
     });
   }
 
-  get citasProgramadas(): number {
-    return this.citas.filter((c) => c.estado === 'Programada').length;
-  }
-
   obtenerNombrePaciente(id: string): string {
-    return this.pacientes.find((p) => p._id === id)?.nombre || 'Paciente';
+    return this.pacientes().find((p) => p._id === id)?.nombre || 'Paciente';
   }
 
   irA(seccion: SeccionApp): void {

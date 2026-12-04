@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { forkJoin } from 'rxjs';
@@ -26,24 +26,46 @@ export class AgendaComponent implements OnInit {
   private readonly tutorService = inject(TutorService);
   private readonly catalogoService = inject(CatalogoService);
 
-  citas: CitaAgenda[] = [];
-  pacientes: Paciente[] = [];
-  tutores: Tutor[] = [];
-  medicos: Medico[] = [];
+  citas = signal<CitaAgenda[]>([]);
+  pacientes = signal<Paciente[]>([]);
+  tutores = signal<Tutor[]>([]);
+  medicos = signal<Medico[]>([]);
 
-  cargando = true;
-  guardando = false;
-  error: string | null = null;
-  mensajeExito: string | null = null;
-  errorFormulario: string | null = null;
+  cargando = signal(true);
+  guardando = signal(false);
+  error = signal<string | null>(null);
+  mensajeExito = signal<string | null>(null);
+  errorFormulario = signal<string | null>(null);
 
-  busqueda = '';
-  filtroEstado = 'TODOS';
-  vista: 'tarjetas' | 'tabla' = 'tarjetas';
+  busqueda = signal('');
+  filtroEstado = signal('TODOS');
+  vista = signal<'tarjetas' | 'tabla'>('tarjetas');
 
-  modalFormularioAbierto = false;
-  citaEditandoId: string | null = null;
-  citaPorEliminar: CitaAgenda | null = null;
+  modalFormularioAbierto = signal(false);
+  citaEditandoId = signal<string | null>(null);
+  citaPorEliminar = signal<CitaAgenda | null>(null);
+
+  citasFiltradas = computed(() => {
+    const query = this.busqueda().trim().toLowerCase();
+    const estadoFiltro = this.filtroEstado();
+
+    return this.citas().filter((cita) => {
+      const pacienteNombre = this.obtenerNombrePaciente(cita.id_paciente).toLowerCase();
+      const tutorNombre = this.obtenerNombreTutor(cita.id_tutor).toLowerCase();
+      const medicoNombre = this.obtenerNombreMedico(cita.id_medico).toLowerCase();
+
+      const coincideTexto =
+        !query ||
+        cita.concepto?.toLowerCase().includes(query) ||
+        cita.clasificacion?.toLowerCase().includes(query) ||
+        pacienteNombre.includes(query) ||
+        tutorNombre.includes(query) ||
+        medicoNombre.includes(query);
+
+      const coincideEstado = estadoFiltro === 'TODOS' || cita.estado === estadoFiltro;
+      return coincideTexto && coincideEstado;
+    });
+  });
 
   formulario = this.fb.group({
     id_paciente: ['', [Validators.required]],
@@ -61,9 +83,11 @@ export class AgendaComponent implements OnInit {
     this.cargarDatos();
   }
 
-  cargarDatos(): void {
-    this.cargando = true;
-    this.error = null;
+  cargarDatos(mostrarLoader = true): void {
+    if (mostrarLoader) {
+      this.cargando.set(true);
+    }
+    this.error.set(null);
 
     forkJoin({
       citas: this.agendaService.getCitas(),
@@ -72,57 +96,37 @@ export class AgendaComponent implements OnInit {
       medicos: this.catalogoService.getMedicos()
     }).subscribe({
       next: ({ citas, pacientes, tutores, medicos }) => {
-        this.citas = citas;
-        this.pacientes = pacientes;
-        this.tutores = tutores;
-        this.medicos = medicos;
-        this.cargando = false;
+        this.citas.set(citas);
+        this.pacientes.set(pacientes);
+        this.tutores.set(tutores);
+        this.medicos.set(medicos);
+        this.cargando.set(false);
       },
       error: (err) => {
         console.error('Error al cargar agenda:', err);
-        this.error = 'No se pudo cargar la agenda. Verifica que el backend esté activo en http://localhost:3000';
-        this.cargando = false;
+        this.error.set('No se pudo cargar la agenda. Verifica que el backend esté activo en http://localhost:3000');
+        this.cargando.set(false);
       }
     });
   }
 
-  get citasFiltradas(): CitaAgenda[] {
-    const query = this.busqueda.trim().toLowerCase();
-    return this.citas.filter((cita) => {
-      const pacienteNombre = this.obtenerNombrePaciente(cita.id_paciente).toLowerCase();
-      const tutorNombre = this.obtenerNombreTutor(cita.id_tutor).toLowerCase();
-      const medicoNombre = this.obtenerNombreMedico(cita.id_medico).toLowerCase();
-
-      const coincideTexto =
-        !query ||
-        cita.concepto?.toLowerCase().includes(query) ||
-        cita.clasificacion?.toLowerCase().includes(query) ||
-        pacienteNombre.includes(query) ||
-        tutorNombre.includes(query) ||
-        medicoNombre.includes(query);
-
-      const coincideEstado = this.filtroEstado === 'TODOS' || cita.estado === this.filtroEstado;
-      return coincideTexto && coincideEstado;
-    });
-  }
-
   obtenerNombrePaciente(id: string): string {
-    return this.pacientes.find((p) => p._id === id)?.nombre || 'Paciente no encontrado';
+    return this.pacientes().find((p) => p._id === id)?.nombre || 'Paciente no encontrado';
   }
 
   obtenerNombreTutor(id: string): string {
-    const t = this.tutores.find((x) => x._id === id);
+    const t = this.tutores().find((x) => x._id === id);
     return t ? `${t.nombre} ${t.apellido}` : 'Tutor no encontrado';
   }
 
   obtenerNombreMedico(id: string): string {
-    const m = this.medicos.find((x) => x._id === id);
+    const m = this.medicos().find((x) => x._id === id);
     return m ? `Dr(a). ${m.nombre} ${m.apellido}` : 'Médico asignado';
   }
 
   alCambiarPaciente(): void {
     const idPac = this.formulario.get('id_paciente')?.value;
-    const pac = this.pacientes.find((p) => p._id === idPac);
+    const pac = this.pacientes().find((p) => p._id === idPac);
     const rel = pac?.tutores?.find((t) => t.es_principal) || pac?.tutores?.[0];
     if (rel?.id_tutor) {
       this.formulario.patchValue({ id_tutor: rel.id_tutor });
@@ -130,18 +134,18 @@ export class AgendaComponent implements OnInit {
   }
 
   limpiarFiltro(): void {
-    this.busqueda = '';
-    this.filtroEstado = 'TODOS';
+    this.busqueda.set('');
+    this.filtroEstado.set('TODOS');
   }
 
   abrirModalNuevo(): void {
-    this.citaEditandoId = null;
-    this.errorFormulario = null;
-    const primerPaciente = this.pacientes[0];
+    this.citaEditandoId.set(null);
+    this.errorFormulario.set(null);
+    const primerPaciente = this.pacientes()[0];
     const tutorSugerido =
       primerPaciente?.tutores?.find((t) => t.es_principal)?.id_tutor ||
       primerPaciente?.tutores?.[0]?.id_tutor ||
-      this.tutores[0]?._id ||
+      this.tutores()[0]?._id ||
       '';
 
     const hoy = new Date().toISOString().substring(0, 10);
@@ -149,7 +153,7 @@ export class AgendaComponent implements OnInit {
     this.formulario.reset({
       id_paciente: primerPaciente?._id || '',
       id_tutor: tutorSugerido,
-      id_medico: this.medicos[0]?._id || '',
+      id_medico: this.medicos()[0]?._id || '',
       fecha: hoy,
       hora_inicio: '10:00',
       hora_fin: '10:30',
@@ -157,12 +161,12 @@ export class AgendaComponent implements OnInit {
       clasificacion: 'Consulta',
       estado: 'Programada'
     });
-    this.modalFormularioAbierto = true;
+    this.modalFormularioAbierto.set(true);
   }
 
   abrirModalEditar(cita: CitaAgenda): void {
-    this.citaEditandoId = cita._id;
-    this.errorFormulario = null;
+    this.citaEditandoId.set(cita._id);
+    this.errorFormulario.set(null);
     this.formulario.reset({
       id_paciente: cita.id_paciente,
       id_tutor: cita.id_tutor,
@@ -174,24 +178,24 @@ export class AgendaComponent implements OnInit {
       clasificacion: cita.clasificacion,
       estado: cita.estado
     });
-    this.modalFormularioAbierto = true;
+    this.modalFormularioAbierto.set(true);
   }
 
   cerrarModalFormulario(): void {
-    this.modalFormularioAbierto = false;
-    this.errorFormulario = null;
+    this.modalFormularioAbierto.set(false);
+    this.errorFormulario.set(null);
   }
 
   guardarCita(): void {
     if (this.formulario.invalid) {
       this.formulario.markAllAsTouched();
-      this.errorFormulario = 'Completa todos los campos obligatorios de la cita.';
+      this.errorFormulario.set('Completa todos los campos obligatorios de la cita.');
       return;
     }
 
     const v = this.formulario.getRawValue();
     if (v.hora_inicio && v.hora_fin && v.hora_fin <= v.hora_inicio) {
-      this.errorFormulario = 'La hora de fin debe ser posterior a la hora de inicio.';
+      this.errorFormulario.set('La hora de fin debe ser posterior a la hora de inicio.');
       return;
     }
 
@@ -207,55 +211,56 @@ export class AgendaComponent implements OnInit {
       estado: (v.estado as EstadoCita) || 'Programada'
     };
 
-    this.guardando = true;
-    this.errorFormulario = null;
+    this.guardando.set(true);
+    this.errorFormulario.set(null);
 
-    const peticion$ = this.citaEditandoId
-      ? this.agendaService.updateCita(this.citaEditandoId, payload)
+    const editId = this.citaEditandoId();
+    const peticion$ = editId
+      ? this.agendaService.updateCita(editId, payload)
       : this.agendaService.createCita(payload);
 
     peticion$.subscribe({
       next: () => {
-        this.guardando = false;
-        this.modalFormularioAbierto = false;
+        this.guardando.set(false);
+        this.modalFormularioAbierto.set(false);
         this.mostrarExito(
-          this.citaEditandoId
+          editId
             ? 'Cita actualizada correctamente en MongoDB Atlas.'
             : 'Nueva cita agendada correctamente en MongoDB Atlas.'
         );
-        this.cargarDatos();
+        this.cargarDatos(false);
       },
       error: (err) => {
-        this.guardando = false;
-        this.errorFormulario = extractApiError(err, 'No se pudo guardar la cita.');
+        this.guardando.set(false);
+        this.errorFormulario.set(extractApiError(err, 'No se pudo guardar la cita.'));
       }
     });
   }
 
   confirmarEliminacion(cita: CitaAgenda): void {
-    this.citaPorEliminar = cita;
+    this.citaPorEliminar.set(cita);
   }
 
   cancelarEliminacion(): void {
-    this.citaPorEliminar = null;
+    this.citaPorEliminar.set(null);
   }
 
   eliminarCitaConfirmada(): void {
-    if (!this.citaPorEliminar) return;
-    const objetivo = this.citaPorEliminar;
-    this.guardando = true;
+    const objetivo = this.citaPorEliminar();
+    if (!objetivo) return;
+    this.guardando.set(true);
 
     this.agendaService.deleteCita(objetivo._id).subscribe({
       next: () => {
-        this.guardando = false;
-        this.citaPorEliminar = null;
+        this.guardando.set(false);
+        this.citaPorEliminar.set(null);
         this.mostrarExito(`Cita "${objetivo.concepto}" eliminada de MongoDB Atlas.`);
-        this.cargarDatos();
+        this.cargarDatos(false);
       },
       error: (err) => {
-        this.guardando = false;
-        this.citaPorEliminar = null;
-        this.error = extractApiError(err, 'No se pudo eliminar la cita.');
+        this.guardando.set(false);
+        this.citaPorEliminar.set(null);
+        this.error.set(extractApiError(err, 'No se pudo eliminar la cita.'));
       }
     });
   }
@@ -266,10 +271,10 @@ export class AgendaComponent implements OnInit {
   }
 
   private mostrarExito(texto: string): void {
-    this.mensajeExito = texto;
+    this.mensajeExito.set(texto);
     setTimeout(() => {
-      if (this.mensajeExito === texto) {
-        this.mensajeExito = null;
+      if (this.mensajeExito() === texto) {
+        this.mensajeExito.set(null);
       }
     }, 5000);
   }

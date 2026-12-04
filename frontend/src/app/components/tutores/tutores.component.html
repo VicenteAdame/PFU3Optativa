@@ -12,16 +12,16 @@
       <button
         type="button"
         class="toggle-btn"
-        [class.active]="vista === 'tarjetas'"
-        (click)="vista = 'tarjetas'"
+        [class.active]="vista() === 'tarjetas'"
+        (click)="vista.set('tarjetas')"
       >
         🗂️ Tarjetas
       </button>
       <button
         type="button"
         class="toggle-btn"
-        [class.active]="vista === 'tabla'"
-        (click)="vista = 'tabla'"
+        [class.active]="vista() === 'tabla'"
+        (click)="vista.set('tabla')"
       >
         📋 Tabla
       </button>
@@ -31,10 +31,10 @@
     </div>
   </header>
 
-  @if (mensajeExito) {
+  @if (mensajeExito()) {
     <div class="feedback-banner success">
-      <span>✅ {{ mensajeExito }}</span>
-      <button type="button" class="banner-close" (click)="mensajeExito = null">✕</button>
+      <span>✅ {{ mensajeExito() }}</span>
+      <button type="button" class="banner-close" (click)="mensajeExito.set(null)">✕</button>
     </div>
   }
 
@@ -44,37 +44,38 @@
       <span class="search-icon">🔍</span>
       <input
         type="text"
-        [(ngModel)]="busqueda"
+        [ngModel]="busqueda()"
+        (ngModelChange)="busqueda.set($event)"
         placeholder="Buscar por nombre, teléfono, correo, ciudad o ID..."
         class="search-input"
       />
-      @if (busqueda) {
-        <button class="clear-btn" (click)="busqueda = ''" title="Limpiar búsqueda">✕</button>
+      @if (busqueda()) {
+        <button class="clear-btn" (click)="busqueda.set('')" title="Limpiar búsqueda">✕</button>
       }
     </div>
 
     <div class="counter-badge">
-      Mostrando <strong>{{ tutoresFiltrados.length }}</strong> de <strong>{{ tutores.length }}</strong>
+      Mostrando <strong>{{ tutoresFiltrados().length }}</strong> de <strong>{{ tutores().length }}</strong>
     </div>
   </section>
 
-  @if (cargando) {
+  @if (cargando()) {
     <div class="state-card">
       <div class="spinner"></div>
       <p>Cargando tutores desde MongoDB Atlas...</p>
     </div>
   }
 
-  @if (error && !cargando) {
+  @if (error() && !cargando()) {
     <div class="state-card">
       <span class="state-icon">⚠️</span>
       <h3>Error de conexión</h3>
-      <p>{{ error }}</p>
+      <p>{{ error() }}</p>
       <button class="btn-primary" (click)="cargarTutores()">Reintentar</button>
     </div>
   }
 
-  @if (!cargando && !error && tutores.length === 0) {
+  @if (!cargando() && !error() && tutores().length === 0) {
     <div class="state-card">
       <span class="state-icon">👤</span>
       <h3>No hay tutores registrados</h3>
@@ -83,19 +84,19 @@
     </div>
   }
 
-  @if (!cargando && !error && tutoresFiltrados.length === 0 && tutores.length > 0) {
+  @if (!cargando() && !error() && tutoresFiltrados().length === 0 && tutores().length > 0) {
     <div class="state-card">
       <span class="state-icon">🔎</span>
       <h3>Sin resultados</h3>
-      <p>No se encontraron tutores que coincidan con "{{ busqueda }}".</p>
+      <p>No se encontraron tutores que coincidan con "{{ busqueda() }}".</p>
       <button class="btn-secondary" (click)="limpiarFiltro()">Restablecer filtro</button>
     </div>
   }
 
   <!-- Tarjetas -->
-  @if (!cargando && !error && vista === 'tarjetas' && tutoresFiltrados.length > 0) {
+  @if (!cargando() && !error() && vista() === 'tarjetas' && tutoresFiltrados().length > 0) {
     <div class="cards-grid">
-      @for (tutor of tutoresFiltrados; track tutor._id) {
+      @for (tutor of tutoresFiltrados(); track tutor._id) {
         <article class="entity-card">
           <div class="card-top">
             <div class="avatar-badge">👤</div>
@@ -141,7 +142,7 @@
   }
 
   <!-- Tabla -->
-  @if (!cargando && !error && vista === 'tabla' && tutoresFiltrados.length > 0) {
+  @if (!cargando() && !error() && vista() === 'tabla' && tutoresFiltrados().length > 0) {
     <div class="table-wrapper">
       <table class="data-table">
         <thead>
@@ -154,7 +155,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (tutor of tutoresFiltrados; track tutor._id) {
+          @for (tutor of tutoresFiltrados(); track tutor._id) {
             <tr>
               <td><strong>👤 {{ tutor.nombre }} {{ tutor.apellido }}</strong></td>
               <td><a href="tel:{{ tutor.telefono }}" class="contact-link">📞 {{ tutor.telefono }}</a></td>
@@ -183,17 +184,17 @@
 </div>
 
 <!-- Modal Crear / Editar Tutor -->
-@if (modalFormularioAbierto) {
+@if (modalFormularioAbierto()) {
   <div class="modal-backdrop" (click)="cerrarModalFormulario()">
     <div class="modal-card" (click)="$event.stopPropagation()">
       <div class="modal-header">
-        <h3>{{ tutorEditandoId ? '✏️ Editar Tutor' : '👤 Registrar Nuevo Tutor' }}</h3>
+        <h3>{{ tutorEditandoId() ? '✏️ Editar Tutor' : '👤 Registrar Nuevo Tutor' }}</h3>
         <button type="button" class="modal-close" (click)="cerrarModalFormulario()">✕</button>
       </div>
 
-      @if (errorFormulario) {
+      @if (errorFormulario()) {
         <div class="feedback-banner error">
-          <span>⚠️ {{ errorFormulario }}</span>
+          <span>⚠️ {{ errorFormulario() }}</span>
         </div>
       }
 
@@ -290,8 +291,8 @@
 
         <div class="modal-footer">
           <button type="button" class="btn-secondary" (click)="cerrarModalFormulario()">Cancelar</button>
-          <button type="submit" class="btn-primary" [disabled]="guardando">
-            {{ guardando ? 'Guardando...' : (tutorEditandoId ? 'Guardar Cambios' : 'Registrar Tutor') }}
+          <button type="submit" class="btn-primary" [disabled]="guardando()">
+            {{ guardando() ? 'Guardando...' : (tutorEditandoId() ? 'Guardar Cambios' : 'Registrar Tutor') }}
           </button>
         </div>
       </form>
@@ -300,7 +301,7 @@
 }
 
 <!-- Modal Confirmar Eliminación -->
-@if (tutorPorEliminar) {
+@if (tutorPorEliminar(); as tutor) {
   <div class="modal-backdrop" (click)="cancelarEliminacion()">
     <div class="modal-card modal-sm" (click)="$event.stopPropagation()">
       <div class="modal-header">
@@ -308,13 +309,13 @@
         <button type="button" class="modal-close" (click)="cancelarEliminacion()">✕</button>
       </div>
       <p>
-        ¿Estás seguro de eliminar al tutor <strong>{{ tutorPorEliminar.nombre }} {{ tutorPorEliminar.apellido }}</strong>?
+        ¿Estás seguro de eliminar al tutor <strong>{{ tutor.nombre }} {{ tutor.apellido }}</strong>?
         Esta acción actualizará directamente la base de datos en MongoDB Atlas.
       </p>
       <div class="modal-footer">
         <button type="button" class="btn-secondary" (click)="cancelarEliminacion()">Cancelar</button>
-        <button type="button" class="btn-danger" [disabled]="guardando" (click)="eliminarTutorConfirmado()">
-          {{ guardando ? 'Eliminando...' : 'Sí, eliminar' }}
+        <button type="button" class="btn-danger" [disabled]="guardando()" (click)="eliminarTutorConfirmado()">
+          {{ guardando() ? 'Eliminando...' : 'Sí, eliminar' }}
         </button>
       </div>
     </div>

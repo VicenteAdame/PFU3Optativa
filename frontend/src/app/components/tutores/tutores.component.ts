@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TutorService } from '../../services/tutor.service';
@@ -16,19 +16,38 @@ export class TutoresComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly tutorService = inject(TutorService);
 
-  tutores: Tutor[] = [];
-  cargando = true;
-  guardando = false;
-  error: string | null = null;
-  mensajeExito: string | null = null;
-  errorFormulario: string | null = null;
+  tutores = signal<Tutor[]>([]);
+  cargando = signal(true);
+  guardando = signal(false);
+  error = signal<string | null>(null);
+  mensajeExito = signal<string | null>(null);
+  errorFormulario = signal<string | null>(null);
 
-  busqueda = '';
-  vista: 'tarjetas' | 'tabla' = 'tarjetas';
+  busqueda = signal('');
+  vista = signal<'tarjetas' | 'tabla'>('tarjetas');
 
-  modalFormularioAbierto = false;
-  tutorEditandoId: string | null = null;
-  tutorPorEliminar: Tutor | null = null;
+  modalFormularioAbierto = signal(false);
+  tutorEditandoId = signal<string | null>(null);
+  tutorPorEliminar = signal<Tutor | null>(null);
+
+  tutoresFiltrados = computed(() => {
+    const query = this.busqueda().trim().toLowerCase();
+    const lista = this.tutores();
+    if (!query) return lista;
+
+    return lista.filter((tutor) => {
+      const nombreCompleto = `${tutor.nombre || ''} ${tutor.apellido || ''}`.toLowerCase();
+      return (
+        nombreCompleto.includes(query) ||
+        (tutor.telefono || '').toLowerCase().includes(query) ||
+        (tutor.correo || '').toLowerCase().includes(query) ||
+        (tutor._id || '').toLowerCase().includes(query) ||
+        (tutor.domicilio?.municipio || '').toLowerCase().includes(query) ||
+        (tutor.domicilio?.estado || '').toLowerCase().includes(query) ||
+        (tutor.domicilio?.colonia || '').toLowerCase().includes(query)
+      );
+    });
+  });
 
   formulario = this.fb.group({
     nombre: ['', [Validators.required, Validators.minLength(2)]],
@@ -47,48 +66,32 @@ export class TutoresComponent implements OnInit {
     this.cargarTutores();
   }
 
-  cargarTutores(): void {
-    this.cargando = true;
-    this.error = null;
+  cargarTutores(mostrarLoader = true): void {
+    if (mostrarLoader) {
+      this.cargando.set(true);
+    }
+    this.error.set(null);
 
     this.tutorService.getTutores().subscribe({
       next: (data) => {
-        this.tutores = data;
-        this.cargando = false;
+        this.tutores.set(data);
+        this.cargando.set(false);
       },
       error: (err) => {
         console.error('Error al obtener tutores:', err);
-        this.error = 'No se pudo conectar con la API para tutores. Verifica que el backend esté activo en http://localhost:3000';
-        this.cargando = false;
+        this.error.set('No se pudo conectar con la API para tutores. Verifica que el backend esté activo en http://localhost:3000');
+        this.cargando.set(false);
       }
     });
   }
 
-  get tutoresFiltrados(): Tutor[] {
-    const query = this.busqueda.trim().toLowerCase();
-    if (!query) return this.tutores;
-
-    return this.tutores.filter((tutor) => {
-      const nombreCompleto = `${tutor.nombre || ''} ${tutor.apellido || ''}`.toLowerCase();
-      return (
-        nombreCompleto.includes(query) ||
-        (tutor.telefono || '').toLowerCase().includes(query) ||
-        (tutor.correo || '').toLowerCase().includes(query) ||
-        (tutor._id || '').toLowerCase().includes(query) ||
-        (tutor.domicilio?.municipio || '').toLowerCase().includes(query) ||
-        (tutor.domicilio?.estado || '').toLowerCase().includes(query) ||
-        (tutor.domicilio?.colonia || '').toLowerCase().includes(query)
-      );
-    });
-  }
-
   limpiarFiltro(): void {
-    this.busqueda = '';
+    this.busqueda.set('');
   }
 
   abrirModalNuevo(): void {
-    this.tutorEditandoId = null;
-    this.errorFormulario = null;
+    this.tutorEditandoId.set(null);
+    this.errorFormulario.set(null);
     this.formulario.reset({
       nombre: '',
       apellido: '',
@@ -101,12 +104,12 @@ export class TutoresComponent implements OnInit {
       municipio: '',
       estado: ''
     });
-    this.modalFormularioAbierto = true;
+    this.modalFormularioAbierto.set(true);
   }
 
   abrirModalEditar(tutor: Tutor): void {
-    this.tutorEditandoId = tutor._id;
-    this.errorFormulario = null;
+    this.tutorEditandoId.set(tutor._id);
+    this.errorFormulario.set(null);
     this.formulario.reset({
       nombre: tutor.nombre,
       apellido: tutor.apellido,
@@ -119,18 +122,18 @@ export class TutoresComponent implements OnInit {
       municipio: tutor.domicilio?.municipio || '',
       estado: tutor.domicilio?.estado || ''
     });
-    this.modalFormularioAbierto = true;
+    this.modalFormularioAbierto.set(true);
   }
 
   cerrarModalFormulario(): void {
-    this.modalFormularioAbierto = false;
-    this.errorFormulario = null;
+    this.modalFormularioAbierto.set(false);
+    this.errorFormulario.set(null);
   }
 
   guardarTutor(): void {
     if (this.formulario.invalid) {
       this.formulario.markAllAsTouched();
-      this.errorFormulario = 'Completa los campos obligatorios con información válida.';
+      this.errorFormulario.set('Completa los campos obligatorios con información válida.');
       return;
     }
 
@@ -151,55 +154,56 @@ export class TutoresComponent implements OnInit {
       }
     };
 
-    this.guardando = true;
-    this.errorFormulario = null;
+    this.guardando.set(true);
+    this.errorFormulario.set(null);
 
-    const peticion$ = this.tutorEditandoId
-      ? this.tutorService.updateTutor(this.tutorEditandoId, payload)
+    const editId = this.tutorEditandoId();
+    const peticion$ = editId
+      ? this.tutorService.updateTutor(editId, payload)
       : this.tutorService.createTutor(payload);
 
     peticion$.subscribe({
       next: () => {
-        this.guardando = false;
-        this.modalFormularioAbierto = false;
+        this.guardando.set(false);
+        this.modalFormularioAbierto.set(false);
         this.mostrarExito(
-          this.tutorEditandoId
+          editId
             ? `Tutor "${payload.nombre} ${payload.apellido}" actualizado en MongoDB Atlas.`
             : `Tutor "${payload.nombre} ${payload.apellido}" registrado en MongoDB Atlas.`
         );
-        this.cargarTutores();
+        this.cargarTutores(false);
       },
       error: (err) => {
-        this.guardando = false;
-        this.errorFormulario = extractApiError(err, 'No se pudo guardar el tutor.');
+        this.guardando.set(false);
+        this.errorFormulario.set(extractApiError(err, 'No se pudo guardar el tutor.'));
       }
     });
   }
 
   confirmarEliminacion(tutor: Tutor): void {
-    this.tutorPorEliminar = tutor;
+    this.tutorPorEliminar.set(tutor);
   }
 
   cancelarEliminacion(): void {
-    this.tutorPorEliminar = null;
+    this.tutorPorEliminar.set(null);
   }
 
   eliminarTutorConfirmado(): void {
-    if (!this.tutorPorEliminar) return;
-    const objetivo = this.tutorPorEliminar;
-    this.guardando = true;
+    const objetivo = this.tutorPorEliminar();
+    if (!objetivo) return;
+    this.guardando.set(true);
 
     this.tutorService.deleteTutor(objetivo._id).subscribe({
       next: () => {
-        this.guardando = false;
-        this.tutorPorEliminar = null;
+        this.guardando.set(false);
+        this.tutorPorEliminar.set(null);
         this.mostrarExito(`Tutor "${objetivo.nombre} ${objetivo.apellido}" eliminado de MongoDB Atlas.`);
-        this.cargarTutores();
+        this.cargarTutores(false);
       },
       error: (err) => {
-        this.guardando = false;
-        this.tutorPorEliminar = null;
-        this.error = extractApiError(err, 'No se pudo eliminar el tutor.');
+        this.guardando.set(false);
+        this.tutorPorEliminar.set(null);
+        this.error.set(extractApiError(err, 'No se pudo eliminar el tutor.'));
       }
     });
   }
@@ -210,10 +214,10 @@ export class TutoresComponent implements OnInit {
   }
 
   private mostrarExito(texto: string): void {
-    this.mensajeExito = texto;
+    this.mensajeExito.set(texto);
     setTimeout(() => {
-      if (this.mensajeExito === texto) {
-        this.mensajeExito = null;
+      if (this.mensajeExito() === texto) {
+        this.mensajeExito.set(null);
       }
     }, 5000);
   }

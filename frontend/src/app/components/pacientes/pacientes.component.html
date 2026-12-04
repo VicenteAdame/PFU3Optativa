@@ -12,16 +12,16 @@
       <button
         type="button"
         class="toggle-btn"
-        [class.active]="vista === 'tarjetas'"
-        (click)="vista = 'tarjetas'"
+        [class.active]="vista() === 'tarjetas'"
+        (click)="vista.set('tarjetas')"
       >
         🗂️ Tarjetas
       </button>
       <button
         type="button"
         class="toggle-btn"
-        [class.active]="vista === 'tabla'"
-        (click)="vista = 'tabla'"
+        [class.active]="vista() === 'tabla'"
+        (click)="vista.set('tabla')"
       >
         📋 Tabla
       </button>
@@ -31,10 +31,10 @@
     </div>
   </header>
 
-  @if (mensajeExito) {
+  @if (mensajeExito()) {
     <div class="feedback-banner success">
-      <span>✅ {{ mensajeExito }}</span>
-      <button type="button" class="banner-close" (click)="mensajeExito = null">✕</button>
+      <span>✅ {{ mensajeExito() }}</span>
+      <button type="button" class="banner-close" (click)="mensajeExito.set(null)">✕</button>
     </div>
   }
 
@@ -44,18 +44,24 @@
       <span class="search-icon">🔍</span>
       <input
         type="text"
-        [(ngModel)]="busqueda"
+        [ngModel]="busqueda()"
+        (ngModelChange)="busqueda.set($event)"
         placeholder="Buscar por nombre, raza, color o ID..."
         class="search-input"
       />
-      @if (busqueda) {
-        <button class="clear-btn" (click)="busqueda = ''" title="Limpiar búsqueda">✕</button>
+      @if (busqueda()) {
+        <button class="clear-btn" (click)="busqueda.set('')" title="Limpiar búsqueda">✕</button>
       }
     </div>
 
     <div class="select-group">
       <label for="sexoSelect">Sexo:</label>
-      <select id="sexoSelect" [(ngModel)]="filtroSexo" class="filter-select">
+      <select
+        id="sexoSelect"
+        [ngModel]="filtroSexo()"
+        (ngModelChange)="filtroSexo.set($event)"
+        class="filter-select"
+      >
         <option value="TODOS">Todos</option>
         <option value="M">Macho (M)</option>
         <option value="H">Hembra (H)</option>
@@ -63,27 +69,27 @@
     </div>
 
     <div class="counter-badge">
-      Mostrando <strong>{{ pacientesFiltrados.length }}</strong> de <strong>{{ pacientes.length }}</strong>
+      Mostrando <strong>{{ pacientesFiltrados().length }}</strong> de <strong>{{ pacientes().length }}</strong>
     </div>
   </section>
 
-  @if (cargando) {
+  @if (cargando()) {
     <div class="state-card">
       <div class="spinner"></div>
       <p>Cargando pacientes desde MongoDB Atlas...</p>
     </div>
   }
 
-  @if (error && !cargando) {
+  @if (error() && !cargando()) {
     <div class="state-card">
       <span class="state-icon">⚠️</span>
       <h3>Error de conexión</h3>
-      <p>{{ error }}</p>
+      <p>{{ error() }}</p>
       <button class="btn-primary" (click)="cargarDatos()">Reintentar</button>
     </div>
   }
 
-  @if (!cargando && !error && pacientes.length === 0) {
+  @if (!cargando() && !error() && pacientes().length === 0) {
     <div class="state-card">
       <span class="state-icon">🐾</span>
       <h3>No hay pacientes registrados</h3>
@@ -92,19 +98,19 @@
     </div>
   }
 
-  @if (!cargando && !error && pacientesFiltrados.length === 0 && pacientes.length > 0) {
+  @if (!cargando() && !error() && pacientesFiltrados().length === 0 && pacientes().length > 0) {
     <div class="state-card">
       <span class="state-icon">🔎</span>
       <h3>Sin resultados</h3>
-      <p>No se encontraron pacientes que coincidan con "{{ busqueda }}".</p>
+      <p>No se encontraron pacientes que coincidan con "{{ busqueda() }}".</p>
       <button class="btn-secondary" (click)="limpiarFiltro()">Restablecer filtros</button>
     </div>
   }
 
   <!-- Tarjetas -->
-  @if (!cargando && !error && vista === 'tarjetas' && pacientesFiltrados.length > 0) {
+  @if (!cargando() && !error() && vista() === 'tarjetas' && pacientesFiltrados().length > 0) {
     <div class="cards-grid">
-      @for (paciente of pacientesFiltrados; track paciente._id) {
+      @for (paciente of pacientesFiltrados(); track paciente._id) {
         <article class="entity-card">
           <div class="card-top">
             <div class="avatar-badge">🐾</div>
@@ -151,7 +157,7 @@
   }
 
   <!-- Tabla -->
-  @if (!cargando && !error && vista === 'tabla' && pacientesFiltrados.length > 0) {
+  @if (!cargando() && !error() && vista() === 'tabla' && pacientesFiltrados().length > 0) {
     <div class="table-wrapper">
       <table class="data-table">
         <thead>
@@ -167,7 +173,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (paciente of pacientesFiltrados; track paciente._id) {
+          @for (paciente of pacientesFiltrados(); track paciente._id) {
             <tr>
               <td><strong>🐾 {{ paciente.nombre }}</strong></td>
               <td><span class="breed-badge">{{ obtenerNombreRaza(paciente.id_raza) }}</span></td>
@@ -195,17 +201,17 @@
 </div>
 
 <!-- Modal Crear / Editar Paciente -->
-@if (modalFormularioAbierto) {
+@if (modalFormularioAbierto()) {
   <div class="modal-backdrop" (click)="cerrarModalFormulario()">
     <div class="modal-card" (click)="$event.stopPropagation()">
       <div class="modal-header">
-        <h3>{{ pacienteEditandoId ? '✏️ Editar Paciente' : '🐾 Registrar Nuevo Paciente' }}</h3>
+        <h3>{{ pacienteEditandoId() ? '✏️ Editar Paciente' : '🐾 Registrar Nuevo Paciente' }}</h3>
         <button type="button" class="modal-close" (click)="cerrarModalFormulario()">✕</button>
       </div>
 
-      @if (errorFormulario) {
+      @if (errorFormulario()) {
         <div class="feedback-banner error">
-          <span>⚠️ {{ errorFormulario }}</span>
+          <span>⚠️ {{ errorFormulario() }}</span>
         </div>
       }
 
@@ -229,7 +235,7 @@
             <label for="pacRaza">Raza *</label>
             <select id="pacRaza" formControlName="id_raza" [class.invalid]="campoInvalido('id_raza')">
               <option value="" disabled>Selecciona una raza</option>
-              @for (raza of razas; track raza._id) {
+              @for (raza of razas(); track raza._id) {
                 <option [value]="raza._id">{{ obtenerNombreRaza(raza._id) }}</option>
               }
             </select>
@@ -284,7 +290,7 @@
             <label for="pacTutor">Tutor Principal</label>
             <select id="pacTutor" formControlName="id_tutor_principal">
               <option value="">Sin tutor asignado</option>
-              @for (tutor of tutores; track tutor._id) {
+              @for (tutor of tutores(); track tutor._id) {
                 <option [value]="tutor._id">{{ tutor.nombre }} {{ tutor.apellido }} ({{ tutor.telefono }})</option>
               }
             </select>
@@ -293,8 +299,8 @@
 
         <div class="modal-footer">
           <button type="button" class="btn-secondary" (click)="cerrarModalFormulario()">Cancelar</button>
-          <button type="submit" class="btn-primary" [disabled]="guardando">
-            {{ guardando ? 'Guardando...' : (pacienteEditandoId ? 'Guardar Cambios' : 'Registrar Paciente') }}
+          <button type="submit" class="btn-primary" [disabled]="guardando()">
+            {{ guardando() ? 'Guardando...' : (pacienteEditandoId() ? 'Guardar Cambios' : 'Registrar Paciente') }}
           </button>
         </div>
       </form>
@@ -303,7 +309,7 @@
 }
 
 <!-- Modal Confirmar Eliminación -->
-@if (pacientePorEliminar) {
+@if (pacientePorEliminar(); as paciente) {
   <div class="modal-backdrop" (click)="cancelarEliminacion()">
     <div class="modal-card modal-sm" (click)="$event.stopPropagation()">
       <div class="modal-header">
@@ -311,13 +317,13 @@
         <button type="button" class="modal-close" (click)="cancelarEliminacion()">✕</button>
       </div>
       <p>
-        ¿Estás seguro de eliminar al paciente <strong>{{ pacientePorEliminar.nombre }}</strong>?
+        ¿Estás seguro de eliminar al paciente <strong>{{ paciente.nombre }}</strong>?
         Esta acción actualizará directamente la base de datos en MongoDB Atlas.
       </p>
       <div class="modal-footer">
         <button type="button" class="btn-secondary" (click)="cancelarEliminacion()">Cancelar</button>
-        <button type="button" class="btn-danger" [disabled]="guardando" (click)="eliminarPacienteConfirmado()">
-          {{ guardando ? 'Eliminando...' : 'Sí, eliminar' }}
+        <button type="button" class="btn-danger" [disabled]="guardando()" (click)="eliminarPacienteConfirmado()">
+          {{ guardando() ? 'Eliminando...' : 'Sí, eliminar' }}
         </button>
       </div>
     </div>
