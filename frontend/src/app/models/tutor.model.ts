@@ -18,3 +18,11 @@ export interface Tutor {
   created_at?: string;
   updated_at?: string;
 }
+
+export interface TutorPayload {
+  nombre: string;
+  apellido: string;
+  telefono: string;
+  correo: string;
+  domicilio?: Domicilio;
+}

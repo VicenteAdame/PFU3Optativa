@@ -1,0 +1,86 @@
+.card-top {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.avatar-badge {
+  font-size: 1.4rem;
+  background: #fef3c7;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.card-identity {
+  flex: 1;
+}
+
+.cita-concepto {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.cita-clasificacion {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #b45309;
+}
+
+.status-pill {
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.status-pill.programada {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.status-pill.completada {
+  background: #d1fae5;
+  color: #047857;
+}
+
+.status-pill.cancelada {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.card-details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  background: #f8fafc;
+  padding: 0.85rem;
+  border-radius: 10px;
+}
+
+.detail-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.86rem;
+}
+
+.detail-label {
+  color: #64748b;
+}
+
+.detail-value {
+  font-weight: 500;
+  color: #1e293b;
+  text-align: right;
+}
+
+.muted-time {
+  color: #64748b;
+  font-size: 0.78rem;
+}

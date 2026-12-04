@@ -1,0 +1,350 @@
+<div class="section-container">
+  <header class="section-header">
+    <div class="header-titles">
+      <h2>Agenda de Citas</h2>
+      <p class="subtitle">Programación, seguimiento y control de consultas veterinarias</p>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="btn-primary" (click)="abrirModalNuevo()">
+        ➕ Nueva Cita
+      </button>
+      <button
+        type="button"
+        class="toggle-btn"
+        [class.active]="vista === 'tarjetas'"
+        (click)="vista = 'tarjetas'"
+      >
+        🗂️ Tarjetas
+      </button>
+      <button
+        type="button"
+        class="toggle-btn"
+        [class.active]="vista === 'tabla'"
+        (click)="vista = 'tabla'"
+      >
+        📋 Tabla
+      </button>
+      <button type="button" class="btn-secondary" (click)="cargarDatos()">
+        🔄 Actualizar
+      </button>
+    </div>
+  </header>
+
+  @if (mensajeExito) {
+    <div class="feedback-banner success">
+      <span>✅ {{ mensajeExito }}</span>
+      <button type="button" class="banner-close" (click)="mensajeExito = null">✕</button>
+    </div>
+  }
+
+  <!-- Filtros -->
+  <section class="filters-card">
+    <div class="filter-group">
+      <span class="search-icon">🔍</span>
+      <input
+        type="text"
+        [(ngModel)]="busqueda"
+        placeholder="Buscar por concepto, paciente, tutor o médico..."
+        class="search-input"
+      />
+      @if (busqueda) {
+        <button class="clear-btn" (click)="busqueda = ''" title="Limpiar búsqueda">✕</button>
+      }
+    </div>
+
+    <div class="select-group">
+      <label for="estadoSelect">Estado:</label>
+      <select id="estadoSelect" [(ngModel)]="filtroEstado" class="filter-select">
+        <option value="TODOS">Todos</option>
+        <option value="Programada">Programada</option>
+        <option value="Completada">Completada</option>
+        <option value="Cancelada">Cancelada</option>
+      </select>
+    </div>
+
+    <div class="counter-badge">
+      Mostrando <strong>{{ citasFiltradas.length }}</strong> de <strong>{{ citas.length }}</strong>
+    </div>
+  </section>
+
+  @if (cargando) {
+    <div class="state-card">
+      <div class="spinner"></div>
+      <p>Cargando agenda desde MongoDB Atlas...</p>
+    </div>
+  }
+
+  @if (error && !cargando) {
+    <div class="state-card">
+      <span class="state-icon">⚠️</span>
+      <h3>Error de conexión</h3>
+      <p>{{ error }}</p>
+      <button class="btn-primary" (click)="cargarDatos()">Reintentar</button>
+    </div>
+  }
+
+  @if (!cargando && !error && citasFiltradas.length === 0) {
+    <div class="state-card">
+      <span class="state-icon">📅</span>
+      <h3>Sin citas para mostrar</h3>
+      <p>{{ citas.length === 0 ? 'Aún no hay citas agendadas.' : 'Ninguna cita coincide con los filtros actuales.' }}</p>
+      @if (citas.length > 0) {
+        <button class="btn-secondary" (click)="limpiarFiltro()">Restablecer filtros</button>
+      } @else {
+        <button class="btn-primary" (click)="abrirModalNuevo()">➕ Agendar primera cita</button>
+      }
+    </div>
+  }
+
+  <!-- Tarjetas -->
+  @if (!cargando && !error && vista === 'tarjetas' && citasFiltradas.length > 0) {
+    <div class="cards-grid">
+      @for (cita of citasFiltradas; track cita._id) {
+        <article class="entity-card">
+          <div class="card-top">
+            <div class="avatar-badge">📅</div>
+            <div class="card-identity">
+              <h3 class="cita-concepto">{{ cita.concepto }}</h3>
+              <span class="cita-clasificacion">{{ cita.clasificacion }}</span>
+            </div>
+            <span
+              class="status-pill"
+              [class.programada]="cita.estado === 'Programada'"
+              [class.completada]="cita.estado === 'Completada'"
+              [class.cancelada]="cita.estado === 'Cancelada'"
+            >
+              {{ cita.estado }}
+            </span>
+          </div>
+
+          <div class="card-details">
+            <div class="detail-item">
+              <span class="detail-label">Fecha y hora:</span>
+              <span class="detail-value">
+                {{ cita.fecha | date:'dd/MM/yyyy':'UTC' }} · {{ cita.hora_inicio }} - {{ cita.hora_fin }}
+              </span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Paciente:</span>
+              <span class="detail-value">🐾 {{ obtenerNombrePaciente(cita.id_paciente) }}</span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Tutor:</span>
+              <span class="detail-value">👤 {{ obtenerNombreTutor(cita.id_tutor) }}</span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Médico:</span>
+              <span class="detail-value">🩺 {{ obtenerNombreMedico(cita.id_medico) }}</span>
+            </div>
+          </div>
+
+          <footer class="card-footer-actions">
+            <span class="id-tag" title="{{ cita._id }}">ID: {{ cita._id }}</span>
+            <div class="action-group">
+              <button type="button" class="btn-icon-edit" (click)="abrirModalEditar(cita)">✏️ Editar</button>
+              <button type="button" class="btn-icon-delete" (click)="confirmarEliminacion(cita)">🗑️ Eliminar</button>
+            </div>
+          </footer>
+        </article>
+      }
+    </div>
+  }
+
+  <!-- Tabla -->
+  @if (!cargando && !error && vista === 'tabla' && citasFiltradas.length > 0) {
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Fecha / Horario</th>
+            <th>Concepto</th>
+            <th>Paciente</th>
+            <th>Tutor</th>
+            <th>Médico</th>
+            <th>Estado</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (cita of citasFiltradas; track cita._id) {
+            <tr>
+              <td>
+                <strong>{{ cita.fecha | date:'dd/MM/yyyy':'UTC' }}</strong><br />
+                <small class="muted-time">{{ cita.hora_inicio }} - {{ cita.hora_fin }}</small>
+              </td>
+              <td>
+                <strong>{{ cita.concepto }}</strong><br />
+                <small class="muted-time">{{ cita.clasificacion }}</small>
+              </td>
+              <td>🐾 {{ obtenerNombrePaciente(cita.id_paciente) }}</td>
+              <td>👤 {{ obtenerNombreTutor(cita.id_tutor) }}</td>
+              <td>🩺 {{ obtenerNombreMedico(cita.id_medico) }}</td>
+              <td>
+                <span
+                  class="status-pill"
+                  [class.programada]="cita.estado === 'Programada'"
+                  [class.completada]="cita.estado === 'Completada'"
+                  [class.cancelada]="cita.estado === 'Cancelada'"
+                >
+                  {{ cita.estado }}
+                </span>
+              </td>
+              <td>
+                <div class="action-group">
+                  <button type="button" class="btn-icon-edit" (click)="abrirModalEditar(cita)">✏️</button>
+                  <button type="button" class="btn-icon-delete" (click)="confirmarEliminacion(cita)">🗑️</button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>
+
+<!-- Modal Crear / Editar Cita -->
+@if (modalFormularioAbierto) {
+  <div class="modal-backdrop" (click)="cerrarModalFormulario()">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>{{ citaEditandoId ? '✏️ Editar Cita' : '📅 Agendar Nueva Cita' }}</h3>
+        <button type="button" class="modal-close" (click)="cerrarModalFormulario()">✕</button>
+      </div>
+
+      @if (errorFormulario) {
+        <div class="feedback-banner error">
+          <span>⚠️ {{ errorFormulario }}</span>
+        </div>
+      }
+
+      <form [formGroup]="formulario" (ngSubmit)="guardarCita()">
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="citaPaciente">Paciente *</label>
+            <select
+              id="citaPaciente"
+              formControlName="id_paciente"
+              (change)="alCambiarPaciente()"
+              [class.invalid]="campoInvalido('id_paciente')"
+            >
+              <option value="" disabled>Selecciona un paciente</option>
+              @for (pac of pacientes; track pac._id) {
+                <option [value]="pac._id">{{ pac.nombre }}</option>
+              }
+            </select>
+            @if (campoInvalido('id_paciente')) {
+              <span class="field-error">Selecciona un paciente.</span>
+            }
+          </div>
+
+          <div class="form-field">
+            <label for="citaTutor">Tutor Responsable *</label>
+            <select id="citaTutor" formControlName="id_tutor" [class.invalid]="campoInvalido('id_tutor')">
+              <option value="" disabled>Selecciona un tutor</option>
+              @for (tut of tutores; track tut._id) {
+                <option [value]="tut._id">{{ tut.nombre }} {{ tut.apellido }}</option>
+              }
+            </select>
+            @if (campoInvalido('id_tutor')) {
+              <span class="field-error">Selecciona un tutor.</span>
+            }
+          </div>
+
+          <div class="form-field full-width">
+            <label for="citaMedico">Médico Veterinario *</label>
+            <select id="citaMedico" formControlName="id_medico" [class.invalid]="campoInvalido('id_medico')">
+              <option value="" disabled>Selecciona un médico</option>
+              @for (med of medicos; track med._id) {
+                <option [value]="med._id">Dr(a). {{ med.nombre }} {{ med.apellido }} — {{ med.especialidad }}</option>
+              }
+            </select>
+            @if (campoInvalido('id_medico')) {
+              <span class="field-error">Selecciona un médico.</span>
+            }
+          </div>
+
+          <div class="form-field">
+            <label for="citaFecha">Fecha *</label>
+            <input id="citaFecha" type="date" formControlName="fecha" [class.invalid]="campoInvalido('fecha')" />
+            @if (campoInvalido('fecha')) {
+              <span class="field-error">La fecha es obligatoria.</span>
+            }
+          </div>
+
+          <div class="form-field">
+            <label for="citaEstado">Estado *</label>
+            <select id="citaEstado" formControlName="estado">
+              <option value="Programada">Programada</option>
+              <option value="Completada">Completada</option>
+              <option value="Cancelada">Cancelada</option>
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="citaInicio">Hora Inicio *</label>
+            <input id="citaInicio" type="time" formControlName="hora_inicio" [class.invalid]="campoInvalido('hora_inicio')" />
+          </div>
+
+          <div class="form-field">
+            <label for="citaFin">Hora Fin *</label>
+            <input id="citaFin" type="time" formControlName="hora_fin" [class.invalid]="campoInvalido('hora_fin')" />
+          </div>
+
+          <div class="form-field">
+            <label for="citaConcepto">Concepto / Motivo *</label>
+            <input
+              id="citaConcepto"
+              type="text"
+              formControlName="concepto"
+              placeholder="Ej. Vacunación anual"
+              [class.invalid]="campoInvalido('concepto')"
+            />
+            @if (campoInvalido('concepto')) {
+              <span class="field-error">Ingresa un motivo válido (mín. 3 caracteres).</span>
+            }
+          </div>
+
+          <div class="form-field">
+            <label for="citaClasificacion">Clasificación *</label>
+            <select id="citaClasificacion" formControlName="clasificacion">
+              <option value="Consulta">Consulta</option>
+              <option value="Preventivo">Preventivo</option>
+              <option value="Seguimiento">Seguimiento</option>
+              <option value="Urgencia">Urgencia</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" (click)="cerrarModalFormulario()">Cancelar</button>
+          <button type="submit" class="btn-primary" [disabled]="guardando">
+            {{ guardando ? 'Guardando...' : (citaEditandoId ? 'Guardar Cambios' : 'Agendar Cita') }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- Modal Confirmar Eliminación -->
+@if (citaPorEliminar) {
+  <div class="modal-backdrop" (click)="cancelarEliminacion()">
+    <div class="modal-card modal-sm" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>🗑️ Confirmar eliminación</h3>
+        <button type="button" class="modal-close" (click)="cancelarEliminacion()">✕</button>
+      </div>
+      <p>
+        ¿Estás seguro de eliminar la cita <strong>"{{ citaPorEliminar.concepto }}"</strong>?
+        Esta acción la eliminará de MongoDB Atlas.
+      </p>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" (click)="cancelarEliminacion()">Cancelar</button>
+        <button type="button" class="btn-danger" [disabled]="guardando" (click)="eliminarCitaConfirmada()">
+          {{ guardando ? 'Eliminando...' : 'Sí, eliminar' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Tutor } from '../models/tutor.model';
+import { Tutor, TutorPayload } from '../models/tutor.model';
 
 @Injectable({
   providedIn: 'root'
@@ -12,5 +12,17 @@ export class TutorService {
 
   getTutores(): Observable<Tutor[]> {
     return this.http.get<Tutor[]>(this.apiUrl);
+  }
+
+  createTutor(payload: TutorPayload): Observable<Tutor> {
+    return this.http.post<Tutor>(this.apiUrl, payload);
+  }
+
+  updateTutor(id: string, payload: TutorPayload): Observable<Tutor> {
+    return this.http.put<Tutor>(`${this.apiUrl}/${id}`, payload);
+  }
+
+  deleteTutor(id: string): Observable<{ mensaje: string }> {
+    return this.http.delete<{ mensaje: string }>(`${this.apiUrl}/${id}`);
   }
 }

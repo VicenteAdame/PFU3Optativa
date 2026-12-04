@@ -5,12 +5,20 @@
       <span class="brand-icon">🏥🐾</span>
       <div class="brand-text">
         <h1 class="brand-title">Veterinaria Flores</h1>
-        <span class="brand-subtitle">Panel de Control Clínico</span>
+        <span class="brand-subtitle">Sistema Clínico Integral</span>
       </div>
     </div>
 
-    <!-- Navegación por pestañas: Pacientes y Tutores -->
+    <!-- Navegación principal organizada por secciones -->
     <div class="nav-tabs">
+      <button
+        type="button"
+        class="nav-tab"
+        [class.active]="seccionActiva === 'inicio'"
+        (click)="cambiarSeccion('inicio')"
+      >
+        <span>📊 Inicio</span>
+      </button>
       <button
         type="button"
         class="nav-tab"
@@ -27,23 +35,35 @@
       >
         <span>👤 Tutores</span>
       </button>
+      <button
+        type="button"
+        class="nav-tab"
+        [class.active]="seccionActiva === 'agenda'"
+        (click)="cambiarSeccion('agenda')"
+      >
+        <span>📅 Agenda</span>
+      </button>
     </div>
 
     <div class="nav-badges">
-      <span class="badge-status">● API / MongoDB Atlas</span>
+      <span class="badge-status">● Conectado a Atlas</span>
     </div>
   </nav>
 
-  <!-- Componente activo según la pestaña seleccionada -->
+  <!-- Sección activa -->
   <main class="app-content">
-    @if (seccionActiva === 'pacientes') {
+    @if (seccionActiva === 'inicio') {
+      <app-inicio (navegar)="cambiarSeccion($event)"></app-inicio>
+    } @else if (seccionActiva === 'pacientes') {
       <app-pacientes></app-pacientes>
     } @else if (seccionActiva === 'tutores') {
       <app-tutores></app-tutores>
+    } @else if (seccionActiva === 'agenda') {
+      <app-agenda></app-agenda>
     }
   </main>
 
   <footer class="app-footer">
-    <p>Veterinaria Flores &copy; 2026 - Conexión API MongoDB Atlas + Angular</p>
+    <p>Veterinaria Flores &copy; 2026 — Angular + Express + MongoDB Atlas</p>
   </footer>
 </div>

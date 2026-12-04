@@ -4,6 +4,11 @@ const mongoose = require('mongoose');
 require('dotenv').config();
 const connectDB = require('./config/db');
 
+const pacienteRoutes = require('./routes/paciente.routes');
+const tutorRoutes = require('./routes/tutor.routes');
+const agendaRoutes = require('./routes/agenda.routes');
+const catalogoRoutes = require('./routes/catalogo.routes');
+
 const app = express();
 const PORT = process.env.PORT || 3000;
 
@@ -11,27 +16,45 @@ const PORT = process.env.PORT || 3000;
 app.use(cors());
 app.use(express.json());
 
-// Endpoint directo para pacientes
-app.get('/api/pacientes', async (req, res) => {
-  try {
-    const data = await mongoose.connection.db.collection('pacientes').find({}).toArray();
-    res.json(data);
-  } catch (error) {
-    res.status(500).json({ error: 'Error al consultar pacientes', detalle: error.message });
-  }
+// Rutas principales por capas (CRUD completo)
+app.use('/api/pacientes', pacienteRoutes);
+app.use('/api/tutores', tutorRoutes);
+app.use('/api/agenda', agendaRoutes);
+app.use('/api/catalogos', catalogoRoutes);
+
+// Alias directos para catálogos y colecciones de solo lectura
+app.get('/api/razas', (req, res, next) => {
+  req.url = '/razas';
+  catalogoRoutes(req, res, next);
 });
 
-// Endpoint directo para tutores
-app.get('/api/tutores', async (req, res) => {
-  try {
-    const data = await mongoose.connection.db.collection('tutores').find({}).toArray();
-    res.json(data);
-  } catch (error) {
-    res.status(500).json({ error: 'Error al consultar tutores', detalle: error.message });
-  }
+app.get('/api/especies', (req, res, next) => {
+  req.url = '/especies';
+  catalogoRoutes(req, res, next);
 });
 
-// Endpoint genérico para probar cualquier otra colección desde el navegador (tutores, consultas, etc.)
+app.get('/api/medicos', (req, res, next) => {
+  req.url = '/medicos';
+  catalogoRoutes(req, res, next);
+});
+
+// Ruta de estado e información de la API
+app.get('/', (_req, res) => {
+  res.json({
+    mensaje: 'API Backend Veterinaria Flores en ejecución',
+    estado: mongoose.connection.readyState === 1 ? 'Conectado a Atlas' : 'Desconectado',
+    endpoints: {
+      pacientes: '/api/pacientes',
+      tutores: '/api/tutores',
+      agenda: '/api/agenda',
+      razas: '/api/razas',
+      especies: '/api/especies',
+      medicos: '/api/medicos'
+    }
+  });
+});
+
+// Consulta genérica de solo lectura para otras colecciones (consultas, vacunas, pagos, etc.)
 app.get('/api/:coleccion', async (req, res) => {
   try {
     const { coleccion } = req.params;
@@ -42,21 +65,13 @@ app.get('/api/:coleccion', async (req, res) => {
   }
 });
 
-// Ruta informativa en la raíz
-app.get('/', (req, res) => {
-  res.json({
-    mensaje: 'API Backend Veterinaria Flores en ejecución',
-    ejemplo: '/api/pacientes'
-  });
-});
-
 // Arrancar el servidor SOLO si conecta exitosamente a Atlas
 const startServer = async () => {
   try {
     await connectDB();
     app.listen(PORT, () => {
       console.log(`Servidor corriendo en http://localhost:${PORT}`);
-      console.log(`Prueba en tu navegador: http://localhost:${PORT}/api/pacientes`);
+      console.log(`Endpoints disponibles: /api/pacientes, /api/tutores, /api/agenda`);
     });
   } catch (error) {
     console.error('No se pudo iniciar el servidor:', error.message);

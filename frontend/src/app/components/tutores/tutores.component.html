@@ -1,41 +1,44 @@
-<div class="tutores-container">
-  <!-- Cabecera y controles -->
+<div class="section-container">
+  <!-- Cabecera -->
   <header class="section-header">
     <div class="header-titles">
-      <h2>Listado de Tutores</h2>
-      <p class="subtitle">Propietarios y responsables registrados en Veterinaria Flores</p>
+      <h2>Gestión de Tutores</h2>
+      <p class="subtitle">Propietarios y responsables registrados en MongoDB Atlas</p>
     </div>
-    <div class="view-toggles">
+    <div class="header-actions">
+      <button type="button" class="btn-primary" (click)="abrirModalNuevo()">
+        ➕ Nuevo Tutor
+      </button>
       <button
         type="button"
         class="toggle-btn"
         [class.active]="vista === 'tarjetas'"
         (click)="vista = 'tarjetas'"
-        title="Vista en tarjetas"
       >
-        <span>🗂️ Tarjetas</span>
+        🗂️ Tarjetas
       </button>
       <button
         type="button"
         class="toggle-btn"
         [class.active]="vista === 'tabla'"
         (click)="vista = 'tabla'"
-        title="Vista en tabla"
       >
-        <span>📋 Tabla</span>
+        📋 Tabla
       </button>
-      <button
-        type="button"
-        class="btn-reload"
-        (click)="cargarTutores()"
-        title="Recargar datos"
-      >
+      <button type="button" class="btn-secondary" (click)="cargarTutores()">
         🔄 Actualizar
       </button>
     </div>
   </header>
 
-  <!-- Barra de Filtros de Búsqueda -->
+  @if (mensajeExito) {
+    <div class="feedback-banner success">
+      <span>✅ {{ mensajeExito }}</span>
+      <button type="button" class="banner-close" (click)="mensajeExito = null">✕</button>
+    </div>
+  }
+
+  <!-- Filtros -->
   <section class="filters-card">
     <div class="filter-group">
       <span class="search-icon">🔍</span>
@@ -55,39 +58,45 @@
     </div>
   </section>
 
-  <!-- Estado de Carga -->
   @if (cargando) {
-    <div class="state-card loading-card">
+    <div class="state-card">
       <div class="spinner"></div>
-      <p>Cargando información de tutores...</p>
+      <p>Cargando tutores desde MongoDB Atlas...</p>
     </div>
   }
 
-  <!-- Estado de Error -->
   @if (error && !cargando) {
-    <div class="state-card error-card">
+    <div class="state-card">
       <span class="state-icon">⚠️</span>
       <h3>Error de conexión</h3>
       <p>{{ error }}</p>
-      <button class="btn-retry" (click)="cargarTutores()">Reintentar conexión</button>
+      <button class="btn-primary" (click)="cargarTutores()">Reintentar</button>
     </div>
   }
 
-  <!-- Resultados cuando no hay coincidencias -->
+  @if (!cargando && !error && tutores.length === 0) {
+    <div class="state-card">
+      <span class="state-icon">👤</span>
+      <h3>No hay tutores registrados</h3>
+      <p>Registra un tutor para asociarlo a los pacientes.</p>
+      <button class="btn-primary" (click)="abrirModalNuevo()">➕ Registrar Tutor</button>
+    </div>
+  }
+
   @if (!cargando && !error && tutoresFiltrados.length === 0 && tutores.length > 0) {
-    <div class="state-card empty-card">
+    <div class="state-card">
       <span class="state-icon">🔎</span>
       <h3>Sin resultados</h3>
       <p>No se encontraron tutores que coincidan con "{{ busqueda }}".</p>
-      <button class="btn-clear-filter" (click)="limpiarFiltro()">Restablecer filtro</button>
+      <button class="btn-secondary" (click)="limpiarFiltro()">Restablecer filtro</button>
     </div>
   }
 
-  <!-- Vista en TARJETAS -->
+  <!-- Tarjetas -->
   @if (!cargando && !error && vista === 'tarjetas' && tutoresFiltrados.length > 0) {
     <div class="cards-grid">
       @for (tutor of tutoresFiltrados; track tutor._id) {
-        <article class="tutor-card">
+        <article class="entity-card">
           <div class="card-top">
             <div class="avatar-badge">👤</div>
             <div class="card-identity">
@@ -98,17 +107,17 @@
 
           <div class="card-details">
             <div class="contact-row">
-              <span class="contact-icon">📞</span>
+              <span>📞</span>
               <a href="tel:{{ tutor.telefono }}" class="contact-link">{{ tutor.telefono || 'Sin teléfono' }}</a>
             </div>
             <div class="contact-row">
-              <span class="contact-icon">✉️</span>
+              <span>✉️</span>
               <a href="mailto:{{ tutor.correo }}" class="contact-link">{{ tutor.correo || 'Sin correo' }}</a>
             </div>
-            @if (tutor.domicilio) {
+            @if (tutor.domicilio && (tutor.domicilio.calle || tutor.domicilio.municipio || tutor.domicilio.estado)) {
               <div class="address-box">
-                <span class="address-icon">📍</span>
-                <span class="address-text">
+                <span>📍</span>
+                <span>
                   {{ tutor.domicilio.calle }} {{ tutor.domicilio.num_exterior }}
                   @if (tutor.domicilio.colonia) { , Col. {{ tutor.domicilio.colonia }} }
                   @if (tutor.domicilio.municipio) { , {{ tutor.domicilio.municipio }} }
@@ -119,48 +128,52 @@
             }
           </div>
 
-          <footer class="card-footer">
+          <footer class="card-footer-actions">
             <span class="id-tag" title="{{ tutor._id }}">ID: {{ tutor._id }}</span>
+            <div class="action-group">
+              <button type="button" class="btn-icon-edit" (click)="abrirModalEditar(tutor)">✏️ Editar</button>
+              <button type="button" class="btn-icon-delete" (click)="confirmarEliminacion(tutor)">🗑️ Eliminar</button>
+            </div>
           </footer>
         </article>
       }
     </div>
   }
 
-  <!-- Vista en TABLA -->
+  <!-- Tabla -->
   @if (!cargando && !error && vista === 'tabla' && tutoresFiltrados.length > 0) {
     <div class="table-wrapper">
-      <table class="tutores-table">
+      <table class="data-table">
         <thead>
           <tr>
             <th>Nombre Completo</th>
             <th>Teléfono</th>
             <th>Correo Electrónico</th>
             <th>Domicilio</th>
-            <th>ID MongoDB</th>
+            <th>Acciones</th>
           </tr>
         </thead>
         <tbody>
           @for (tutor of tutoresFiltrados; track tutor._id) {
             <tr>
-              <td class="cell-name">
-                <span class="cell-icon">👤</span>
-                <strong>{{ tutor.nombre }} {{ tutor.apellido }}</strong>
-              </td>
-              <td>
-                <a href="tel:{{ tutor.telefono }}" class="table-link">📞 {{ tutor.telefono }}</a>
-              </td>
-              <td>
-                <a href="mailto:{{ tutor.correo }}" class="table-link">✉️ {{ tutor.correo }}</a>
-              </td>
+              <td><strong>👤 {{ tutor.nombre }} {{ tutor.apellido }}</strong></td>
+              <td><a href="tel:{{ tutor.telefono }}" class="contact-link">📞 {{ tutor.telefono }}</a></td>
+              <td><a href="mailto:{{ tutor.correo }}" class="contact-link">✉️ {{ tutor.correo }}</a></td>
               <td class="cell-address">
-                @if (tutor.domicilio) {
-                  {{ tutor.domicilio.calle }} {{ tutor.domicilio.num_exterior }}, {{ tutor.domicilio.colonia || '' }} ({{ tutor.domicilio.municipio || '' }}, {{ tutor.domicilio.estado || '' }})
+                @if (tutor.domicilio && (tutor.domicilio.calle || tutor.domicilio.municipio)) {
+                  {{ tutor.domicilio.calle }} {{ tutor.domicilio.num_exterior }}
+                  @if (tutor.domicilio.colonia) { , {{ tutor.domicilio.colonia }} }
+                  @if (tutor.domicilio.municipio) { ({{ tutor.domicilio.municipio }}, {{ tutor.domicilio.estado }}) }
                 } @else {
                   <span class="no-data">Sin domicilio</span>
                 }
               </td>
-              <td class="cell-id"><code>{{ tutor._id }}</code></td>
+              <td>
+                <div class="action-group">
+                  <button type="button" class="btn-icon-edit" (click)="abrirModalEditar(tutor)">✏️</button>
+                  <button type="button" class="btn-icon-delete" (click)="confirmarEliminacion(tutor)">🗑️</button>
+                </div>
+              </td>
             </tr>
           }
         </tbody>
@@ -168,3 +181,142 @@
     </div>
   }
 </div>
+
+<!-- Modal Crear / Editar Tutor -->
+@if (modalFormularioAbierto) {
+  <div class="modal-backdrop" (click)="cerrarModalFormulario()">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>{{ tutorEditandoId ? '✏️ Editar Tutor' : '👤 Registrar Nuevo Tutor' }}</h3>
+        <button type="button" class="modal-close" (click)="cerrarModalFormulario()">✕</button>
+      </div>
+
+      @if (errorFormulario) {
+        <div class="feedback-banner error">
+          <span>⚠️ {{ errorFormulario }}</span>
+        </div>
+      }
+
+      <form [formGroup]="formulario" (ngSubmit)="guardarTutor()">
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="tutNombre">Nombre *</label>
+            <input
+              id="tutNombre"
+              type="text"
+              formControlName="nombre"
+              placeholder="Ej. Ana"
+              [class.invalid]="campoInvalido('nombre')"
+            />
+            @if (campoInvalido('nombre')) {
+              <span class="field-error">Ingresa el nombre (mínimo 2 caracteres).</span>
+            }
+          </div>
+
+          <div class="form-field">
+            <label for="tutApellido">Apellido *</label>
+            <input
+              id="tutApellido"
+              type="text"
+              formControlName="apellido"
+              placeholder="Ej. Pérez"
+              [class.invalid]="campoInvalido('apellido')"
+            />
+            @if (campoInvalido('apellido')) {
+              <span class="field-error">Ingresa el apellido (mínimo 2 caracteres).</span>
+            }
+          </div>
+
+          <div class="form-field">
+            <label for="tutTelefono">Teléfono *</label>
+            <input
+              id="tutTelefono"
+              type="text"
+              formControlName="telefono"
+              placeholder="Ej. 555-123-4567"
+              [class.invalid]="campoInvalido('telefono')"
+            />
+            @if (campoInvalido('telefono')) {
+              <span class="field-error">Ingresa un teléfono válido (mínimo 7 dígitos).</span>
+            }
+          </div>
+
+          <div class="form-field">
+            <label for="tutCorreo">Correo Electrónico *</label>
+            <input
+              id="tutCorreo"
+              type="email"
+              formControlName="correo"
+              placeholder="Ej. tutor@correo.com"
+              [class.invalid]="campoInvalido('correo')"
+            />
+            @if (campoInvalido('correo')) {
+              <span class="field-error">Ingresa un correo electrónico válido.</span>
+            }
+          </div>
+
+          <div class="form-section-title">Domicilio (Opcional)</div>
+
+          <div class="form-field">
+            <label for="tutCalle">Calle</label>
+            <input id="tutCalle" type="text" formControlName="calle" placeholder="Av. Reforma" />
+          </div>
+
+          <div class="form-field">
+            <label for="tutNumExt">Núm. Exterior</label>
+            <input id="tutNumExt" type="text" formControlName="num_exterior" placeholder="123" />
+          </div>
+
+          <div class="form-field">
+            <label for="tutColonia">Colonia</label>
+            <input id="tutColonia" type="text" formControlName="colonia" placeholder="Centro" />
+          </div>
+
+          <div class="form-field">
+            <label for="tutCP">Código Postal</label>
+            <input id="tutCP" type="text" formControlName="codigo_postal" placeholder="06000" />
+          </div>
+
+          <div class="form-field">
+            <label for="tutMunicipio">Municipio / Alcaldía</label>
+            <input id="tutMunicipio" type="text" formControlName="municipio" placeholder="Cuauhtémoc" />
+          </div>
+
+          <div class="form-field">
+            <label for="tutEstado">Estado</label>
+            <input id="tutEstado" type="text" formControlName="estado" placeholder="CDMX" />
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" (click)="cerrarModalFormulario()">Cancelar</button>
+          <button type="submit" class="btn-primary" [disabled]="guardando">
+            {{ guardando ? 'Guardando...' : (tutorEditandoId ? 'Guardar Cambios' : 'Registrar Tutor') }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- Modal Confirmar Eliminación -->
+@if (tutorPorEliminar) {
+  <div class="modal-backdrop" (click)="cancelarEliminacion()">
+    <div class="modal-card modal-sm" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>🗑️ Confirmar eliminación</h3>
+        <button type="button" class="modal-close" (click)="cancelarEliminacion()">✕</button>
+      </div>
+      <p>
+        ¿Estás seguro de eliminar al tutor <strong>{{ tutorPorEliminar.nombre }} {{ tutorPorEliminar.apellido }}</strong>?
+        Esta acción actualizará directamente la base de datos en MongoDB Atlas.
+      </p>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" (click)="cancelarEliminacion()">Cancelar</button>
+        <button type="button" class="btn-danger" [disabled]="guardando" (click)="eliminarTutorConfirmado()">
+          {{ guardando ? 'Eliminando...' : 'Sí, eliminar' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

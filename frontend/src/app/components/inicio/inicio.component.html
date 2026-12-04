@@ -1,0 +1,112 @@
+<div class="section-container">
+  <header class="section-header">
+    <div class="header-titles">
+      <h2>Panel General — Veterinaria Flores</h2>
+      <p class="subtitle">Resumen en vivo de la clínica conectado a MongoDB Atlas</p>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="btn-secondary" (click)="cargarResumen()">
+        🔄 Actualizar Resumen
+      </button>
+    </div>
+  </header>
+
+  @if (cargando) {
+    <div class="state-card">
+      <div class="spinner"></div>
+      <p>Sincronizando información con MongoDB Atlas...</p>
+    </div>
+  }
+
+  @if (error && !cargando) {
+    <div class="state-card">
+      <span class="state-icon">⚠️</span>
+      <h3>Error de conexión</h3>
+      <p>{{ error }}</p>
+      <button class="btn-primary" (click)="cargarResumen()">Reintentar</button>
+    </div>
+  }
+
+  @if (!cargando && !error) {
+    <!-- Tarjetas de métricas principales -->
+    <section class="stats-grid">
+      <article class="stat-card" (click)="irA('pacientes')">
+        <div class="stat-icon blue">🐾</div>
+        <div class="stat-info">
+          <span class="stat-number">{{ pacientes.length }}</span>
+          <span class="stat-label">Pacientes Registrados</span>
+        </div>
+        <span class="stat-link">Gestionar →</span>
+      </article>
+
+      <article class="stat-card" (click)="irA('tutores')">
+        <div class="stat-icon sky">👤</div>
+        <div class="stat-info">
+          <span class="stat-number">{{ tutores.length }}</span>
+          <span class="stat-label">Tutores / Propietarios</span>
+        </div>
+        <span class="stat-link">Gestionar →</span>
+      </article>
+
+      <article class="stat-card" (click)="irA('agenda')">
+        <div class="stat-icon amber">📅</div>
+        <div class="stat-info">
+          <span class="stat-number">{{ citasProgramadas }}</span>
+          <span class="stat-label">Citas Programadas ({{ citas.length }} total)</span>
+        </div>
+        <span class="stat-link">Ver Agenda →</span>
+      </article>
+
+      <article class="stat-card static">
+        <div class="stat-icon emerald">🩺</div>
+        <div class="stat-info">
+          <span class="stat-number">{{ medicos.length }}</span>
+          <span class="stat-label">Médicos Activos</span>
+        </div>
+        <span class="stat-link muted">Catálogo en Atlas</span>
+      </article>
+    </section>
+
+    <!-- Paneles de vista rápida -->
+    <section class="overview-grid">
+      <div class="overview-panel">
+        <div class="panel-head">
+          <h3>📅 Próximas Citas</h3>
+          <button type="button" class="btn-secondary" (click)="irA('agenda')">Ir a Agenda</button>
+        </div>
+        @if (citas.length === 0) {
+          <p class="empty-note">No hay citas registradas actualmente.</p>
+        } @else {
+          <ul class="mini-list">
+            @for (cita of citas.slice(0, 4); track cita._id) {
+              <li>
+                <div>
+                  <strong>{{ cita.concepto }}</strong>
+                  <span class="mini-meta">🐾 {{ obtenerNombrePaciente(cita.id_paciente) }} · {{ cita.fecha | date:'dd/MM/yyyy':'UTC' }} {{ cita.hora_inicio }}</span>
+                </div>
+                <span class="mini-badge">{{ cita.estado }}</span>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+
+      <div class="overview-panel">
+        <div class="panel-head">
+          <h3>🩺 Equipo Médico</h3>
+        </div>
+        <ul class="mini-list">
+          @for (medico of medicos; track medico._id) {
+            <li>
+              <div>
+                <strong>Dr(a). {{ medico.nombre }} {{ medico.apellido }}</strong>
+                <span class="mini-meta">{{ medico.especialidad }} · Cédula {{ medico.cedula_profesional }}</span>
+              </div>
+              <span class="mini-badge active">Activo</span>
+            </li>
+          }
+        </ul>
+      </div>
+    </section>
+  }
+</div>
